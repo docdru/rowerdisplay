@@ -10,7 +10,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -106,9 +105,9 @@ fun rememberWallClockMs(): Long {
 
 /**
  * Time goal: a minute dial aligned with the real clock. Rowed time is faint, breaks stay
- * empty, and the time still to row is a solid wedge from the hand (now) to the expected
- * end, so the end moves later during a break. Past the goal the time over is drawn in
- * the goal-passed colour. A bright tick marks the start.
+ * empty, and the time still to row is a solid wedge from now to the expected end, so the
+ * end moves later during a break. Past the goal the time over is drawn in the
+ * goal-passed colour. No hand and no start tick: the wedges alone are clearer.
  */
 @Composable
 fun WallClockDisc(
@@ -131,11 +130,6 @@ fun WallClockDisc(
         val discRadius = radius * 0.88f
         val topLeft = center - Offset(discRadius, discRadius)
         val discSize = Size(discRadius * 2, discRadius * 2)
-
-        fun direction(wallMs: Long): Offset {
-            val angle = minuteFraction(wallMs, zone) * 2 * PI
-            return Offset(sin(angle).toFloat(), -cos(angle).toFloat())
-        }
 
         drawCircle(colors.surface, discRadius, center)
         arcs.forEach { arc ->
@@ -177,24 +171,6 @@ fun WallClockDisc(
             )
         }
 
-        if (startedAtWallMs != null && nowWallMs - startedAtWallMs < HOUR_MS) {
-            val dir = direction(startedAtWallMs)
-            drawLine(
-                color = colors.text,
-                start = center + dir * (discRadius * 0.84f),
-                end = center + dir * radius,
-                strokeWidth = radius * 0.04f,
-                cap = StrokeCap.Round,
-            )
-        }
-
-        drawLine(
-            color = colors.text,
-            start = center,
-            end = center + direction(nowWallMs) * (radius * 0.97f),
-            strokeWidth = radius * 0.045f,
-            cap = StrokeCap.Round,
-        )
         drawCircle(colors.background, discRadius * 0.06f, center)
     }
 }
