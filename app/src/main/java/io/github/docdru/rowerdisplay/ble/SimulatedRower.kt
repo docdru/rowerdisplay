@@ -72,7 +72,9 @@ class SimulatedRower : RowerSource {
             val strokeRate = 24.0 + (CRUISE_PACE_S - pace).coerceIn(-6.0, 6.0) / 2.0
             val distance = distanceAt(second)
             val power = powerFor(pace)
-            val kcal = second * (power * 4 + 300) / 4184.0
+            // Like a real rower's counter, energy only grows: about 4x the work at cruising
+            // power plus a base rate, a steady ~13 kcal per minute.
+            val kcal = second * (4 * powerFor(CRUISE_PACE_S) + 300) / 4184.0
             return RowerData(
                 strokeRateSpm = (strokeRate * 2).roundToInt() / 2.0,
                 strokeCount = (second * 24.0 / 60.0).toInt(),

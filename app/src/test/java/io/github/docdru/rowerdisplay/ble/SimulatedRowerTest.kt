@@ -57,4 +57,10 @@ class SimulatedRowerTest {
         rower.stop()
         assertEquals(ConnectionState.Idle, rower.connection.value)
     }
+
+    @Test
+    fun energyNeverGoesBackwards() {
+        val kcal = (0..1800).map { SimulatedRower.dataAt(it).totalEnergyKcal!! }
+        assertTrue(kcal.zipWithNext().all { (a, b) -> b >= a })
+    }
 }
