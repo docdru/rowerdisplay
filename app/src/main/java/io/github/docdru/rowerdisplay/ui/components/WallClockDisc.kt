@@ -60,7 +60,7 @@ internal fun discArcs(
 
     val rowed = ArrayList<Pair<Long, Long>>()
     if (startedAtWallMs != null) {
-        var cursor = startedAtWallMs
+        var cursor: Long = startedAtWallMs
         for (b in breaks.sortedBy { it.startWallMs }) {
             val breakStart = min(b.startWallMs, nowWallMs)
             if (breakStart > cursor) rowed += cursor to breakStart
