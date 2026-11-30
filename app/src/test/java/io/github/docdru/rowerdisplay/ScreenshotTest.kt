@@ -16,7 +16,11 @@ import io.github.docdru.rowerdisplay.ui.RowingScreen
 import io.github.docdru.rowerdisplay.ui.RowingUiState
 import io.github.docdru.rowerdisplay.ui.SettingsScreen
 import io.github.docdru.rowerdisplay.ui.StartScreen
+import io.github.docdru.rowerdisplay.ui.SummaryScreen
+import io.github.docdru.rowerdisplay.ui.SummaryUiState
 import io.github.docdru.rowerdisplay.ui.theme.RowerDisplayTheme
+import java.time.Instant
+import java.time.ZoneOffset
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -87,6 +91,24 @@ class ScreenshotTest {
     @Config(qualifiers = TABLET)
     fun tabletSettings() = captureSettings("tablet_settings")
 
+    @Test
+    @Config(qualifiers = PHONE)
+    fun phoneTimeGoalAfterBreak() =
+        capture("phone_time_goal_after_break", rowingState(withBreak(rowedSeconds = 780)))
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun tabletTimeGoalAfterBreak() =
+        capture("tablet_time_goal_after_break", rowingState(withBreak(rowedSeconds = 780)))
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun phoneSummary() = captureSummary("phone_summary")
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun tabletSummary() = captureSummary("tablet_summary")
+
     private fun timeGoal(atSecond: Int) =
         uiState(Goal.Time(20 * 60), atSecond, Metric.Pace, Metric.Distance)
 
@@ -95,14 +117,62 @@ class ScreenshotTest {
 
     private fun uiState(goal: Goal, atSecond: Int, middle: Metric, right: Metric): RowingUiState {
         val tracker = SessionTracker(goal)
-        for (s in 0..atSecond) tracker.update(SimulatedRower.dataAt(s), s * 1000L)
+        for (s in 0..atSecond) tracker.update(SimulatedRower.dataAt(s), s * 1000L, wall(s))
         return RowingUiState(
             connection = ConnectionState.Connected("DOMYOS-ROW-1580"),
             session = tracker.state,
             middle = middle,
             right = right,
             targets = TargetBand.defaults,
+            zone = ZoneOffset.UTC,
         )
+    }
+
+    /**
+     * A 20-minute session starting at 14:33 with a two-minute break after seven minutes,
+     * [rowedSeconds] of rowing in total.
+     */
+    private fun withBreak(rowedSeconds: Int): SessionTracker {
+        val tracker = SessionTracker(Goal.Time(20 * 60))
+        val breakAt = 420
+        val breakS = 120
+        for (s in 0..breakAt) tracker.update(SimulatedRower.dataAt(s), s * 1000L, wall(s))
+        val stopped = SimulatedRower.dataAt(breakAt)
+            .copy(instantaneousPaceS = 0, strokeRateSpm = 0.0, instantaneousPowerW = 0)
+        for (s in breakAt + 1..breakAt + breakS) tracker.update(stopped, s * 1000L, wall(s))
+        for (k in breakAt + 1..rowedSeconds) {
+            val s = k + breakS
+            tracker.update(SimulatedRower.dataAt(k), s * 1000L, wall(s))
+        }
+        return tracker
+    }
+
+    private fun rowingState(tracker: SessionTracker) = RowingUiState(
+        connection = ConnectionState.Connected("DOMYOS-ROW-1580"),
+        session = tracker.state,
+        middle = Metric.Pace,
+        right = Metric.Distance,
+        targets = TargetBand.defaults,
+        zone = ZoneOffset.UTC,
+    )
+
+    private fun captureSummary(name: String) {
+        val tracker = withBreak(rowedSeconds = 1230)
+        // Standing still for a few seconds before End, as on the real rower.
+        val last = SimulatedRower.dataAt(1230)
+            .copy(instantaneousPaceS = 0, strokeRateSpm = 0.0, instantaneousPowerW = 0)
+        for (s in 1351..1356) tracker.update(last, s * 1000L, wall(s))
+        render(name) {
+            SummaryScreen(
+                state = SummaryUiState(
+                    session = tracker.state,
+                    targets = TargetBand.defaults,
+                    zone = ZoneOffset.UTC,
+                ),
+                onContinue = {},
+                onDone = {},
+            )
+        }
     }
 
     private fun capture(name: String, state: RowingUiState) = render(name) { RowingScreen(state) }
@@ -113,6 +183,8 @@ class ScreenshotTest {
             connection = ConnectionState.Scanning,
             onGoalChange = {},
             onStart = {},
+            nowWallMs = wall(0),
+            zone = ZoneOffset.UTC,
         )
     }
 
@@ -128,5 +200,10 @@ class ScreenshotTest {
     private companion object {
         const val PHONE = "w844dp-h390dp-land-xxhdpi"
         const val TABLET = "w1280dp-h800dp-land-mdpi"
+
+        /** Screenshots start at 14:33 (UTC), so the wall-clock disc looks the same every run. */
+        val START_WALL_MS: Long = Instant.parse("2026-11-30T14:33:00Z").toEpochMilli()
+
+        fun wall(second: Int): Long = START_WALL_MS + second * 1000L
     }
 }

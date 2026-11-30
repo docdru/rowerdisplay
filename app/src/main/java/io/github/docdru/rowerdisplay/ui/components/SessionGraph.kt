@@ -43,9 +43,32 @@ internal fun graphPoints(state: SessionState, metric: Metric): List<Pair<Float, 
         x.toFloat() to value.toFloat()
     }
 
+/** The value range the graph shows. [low] < [high]. */
+internal data class GraphRange(val low: Float, val high: Float)
+
+/**
+ * With a target band and a margin the range is fixed: the band plus the margin on each
+ * side, whatever the data does. Otherwise it follows the data (and the band, if any).
+ */
+internal fun graphRange(values: List<Float>, target: TargetBand?, margin: Double?): GraphRange? {
+    if (target != null && margin != null) {
+        return GraphRange((target.low - margin).toFloat(), (target.high + margin).toFloat())
+    }
+    var low = values.minOrNull() ?: target?.low?.toFloat() ?: return null
+    var high = values.maxOrNull() ?: target?.high?.toFloat() ?: return null
+    if (target != null) {
+        low = minOf(low, target.low.toFloat())
+        high = maxOf(high, target.high.toFloat())
+    }
+    val extra = ((high - low) * 0.12f).coerceAtLeast(1f)
+    return GraphRange(low - extra, high + extra)
+}
+
 /**
  * The bottom band: [metric] over the whole goal, with its target band shaded. Past the
- * goal the x axis stretches and a marker shows where the goal was.
+ * goal the x axis stretches and a marker shows where the goal was. Values outside the
+ * range sit on the edge, and each stretch outside gets a small marker. [average], if
+ * given, is drawn as a dashed line.
  */
 @Composable
 fun SessionGraph(
@@ -55,6 +78,9 @@ fun SessionGraph(
     labelSize: TextUnit,
     padding: Dp,
     modifier: Modifier = Modifier,
+    margin: Double? = null,
+    average: Double? = null,
+    showNow: Boolean = true,
 ) {
     val colors = LocalRowerColors.current
     val points = remember(state.history, metric, state.goal) { graphPoints(state, metric) }
@@ -66,21 +92,14 @@ fun SessionGraph(
     ) {
         Canvas(modifier = Modifier.fillMaxSize().padding(padding)) {
             val goalSpan = state.goal.amount.toFloat().coerceAtLeast(1f)
-            val span = max(goalSpan, state.progress.toFloat())
-            var dataLow = points.minOfOrNull { it.second } ?: target?.low?.toFloat()
-            var dataHigh = points.maxOfOrNull { it.second } ?: target?.high?.toFloat()
-            if (dataLow == null || dataHigh == null) return@Canvas
-            if (target != null) {
-                dataLow = minOf(dataLow, target.low.toFloat())
-                dataHigh = maxOf(dataHigh, target.high.toFloat())
-            }
-            val margin = ((dataHigh - dataLow) * 0.12f).coerceAtLeast(1f)
-            val low = dataLow - margin
-            val range = dataHigh + margin - low
+            val xSpan = max(goalSpan, state.progress.toFloat())
+            val range = graphRange(points.map { it.second }, target, margin) ?: return@Canvas
+            val low = range.low
+            val span = range.high - range.low
 
-            fun xPx(x: Float) = x / span * size.width
+            fun xPx(x: Float) = x / xSpan * size.width
             fun yPx(v: Float): Float {
-                val fraction = (v - low) / range
+                val fraction = ((v - low) / span).coerceIn(0f, 1f)
                 // Higher is better draws upward; for pace (lower is faster) faster is up.
                 return size.height * if (metric.higherIsBetter) 1 - fraction else fraction
             }
@@ -102,6 +121,17 @@ fun SessionGraph(
                 )
             }
 
+            if (average != null) {
+                val y = yPx(average.toFloat())
+                drawLine(
+                    color = colors.text.copy(alpha = 0.5f),
+                    start = Offset(0f, y),
+                    end = Offset(size.width, y),
+                    strokeWidth = 1.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 6.dp.toPx())),
+                )
+            }
+
             if (points.isNotEmpty()) {
                 val path = Path()
                 points.forEachIndexed { i, (x, v) ->
@@ -116,8 +146,31 @@ fun SessionGraph(
                         join = StrokeJoin.Round,
                     ),
                 )
-                val (lastX, lastV) = points.last()
-                drawCircle(colors.text, 4.5.dp.toPx(), Offset(xPx(lastX), yPx(lastV)))
+
+                // One marker where each stretch outside the range begins, pointing outward.
+                val marker = 6.dp.toPx()
+                var wasOutside = false
+                points.forEach { (x, v) ->
+                    val outside = v < range.low || v > range.high
+                    if (outside && !wasOutside) {
+                        val y = yPx(v)
+                        val atTop = y < size.height / 2
+                        val base = if (atTop) y + marker * 1.4f else y - marker * 1.4f
+                        val triangle = Path().apply {
+                            moveTo(xPx(x), y)
+                            lineTo(xPx(x) - marker, base)
+                            lineTo(xPx(x) + marker, base)
+                            close()
+                        }
+                        drawPath(triangle, colors.goal)
+                    }
+                    wasOutside = outside
+                }
+
+                if (showNow) {
+                    val (lastX, lastV) = points.last()
+                    drawCircle(colors.text, 4.5.dp.toPx(), Offset(xPx(lastX), yPx(lastV)))
+                }
             }
         }
         if (target != null) {

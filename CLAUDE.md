@@ -19,9 +19,10 @@ Read this before changing anything. The owner builds this app with AI only and r
 | M2 | Real screen with simulated data: goal disc and bar (incl. past-goal state), two value slots, graph band; phone and tablet screenshots |
 | M3 | Bluetooth: scan, connect, auto-reconnect, auto start and pause, keep screen on, sound and vibration at the goal |
 | M4 | Start screen (time or distance goal) and settings (slot values, target bands) |
+| UX 1 | Wall-clock disc, fixed graph range, narrow thousands gap, resistance level, session summary |
 | M5 | Signed release APK on GitHub Releases from a version tag |
 | M6 | Heart rate |
-| M7 | Recorded sessions, compare against a past session in the graph |
+| M7 | Recorded sessions, compare against a past session in the graph, export/share from the summary |
 | Later | F-Droid |
 
 ## Product decisions (do not change without asking)
@@ -29,8 +30,12 @@ Read this before changing anything. The owner builds this app with AI only and r
 - Landscape only, phone and tablet. Dark theme only.
 - Fullscreen: status and navigation bars are hidden on every screen (a swipe from the edge shows them briefly). Content keeps clear of the camera cutout. Every screen other than the rowing screen has its own back button, since the system one is hidden.
 - Top two thirds: goal element (left), momentary value (middle), accumulated value (right). Bottom third: graph of the middle value with its target band shaded. No overlapping elements.
-- Time goal: 60-minute disc (full disc = 60 min) that empties. Distance goal: a vertical bar whose remaining part shrinks toward the top.
-- At the goal: keep counting, one sound and one vibration. The disc grows back in the opposite direction and the bar fills from the bottom, both in the `goalPassed` colour.
+- Time goal: a 60-minute disc aligned with the real clock (a minute dial with 00/15/30/45 and a hand at the current minute). Rowed time is faint, breaks stay empty, the time still to row is a solid wedge from the hand to the expected end, so breaks push the end later. A bright tick marks the first stroke; no tick for the originally planned end. Pauses under 10 s are not breaks. Under the disc: the time left and "start → end" in wall-clock time. Only the next 60 minutes fit; longer must not break but needs no polish. Distance goal: a vertical bar whose remaining part shrinks toward the top.
+- At the goal: keep counting, one sound and one vibration. The time over grows clockwise on the disc and the bar fills from the bottom, both in the `goalPassed` colour.
+- Graph range is fixed: the target band plus a margin per value (settings only; defaults pace ±10 s, power ±30 W, stroke rate ±4 spm). Values outside sit on the edge with a small marker where each stretch outside begins.
+- Big numbers draw the thousands gap ("1 720") at about a tenth of the font size.
+- The status line on the rowing screen shows the rower's resistance level.
+- End (confirmed) opens a static summary: header with resistance (most used, range if it changed), date, start–end, goal reached, breaks; eight tiles (rowing time, distance, average pace, power and stroke rate, strokes, calories, share of time in the target band); the whole graph with a dashed average line, switched by tapping the pace, power or rate tile. "Continue rowing" goes back to the session, "Done" to the start screen; no timeout. Export and share come with M7.
 - Middle slot choices are momentary values (pace, power, stroke rate, later heart rate). Right slot choices are accumulated values (distance, elapsed time, calories, stroke count).
 - Big numbers never wrap; their font scales down to fit.
 - The app name must never contain "Domyos" or "Decathlon".
@@ -57,7 +62,7 @@ Read this before changing anything. The owner builds this app with AI only and r
   - About 4 notifications per second, but the values change only once per second; most packets are repeats.
   - The rower's elapsed time and distance stop when rowing stops; pace, stroke rate and power drop to 0. The app therefore takes session time from the rower's own clock.
   - Stroke rate is in half strokes per minute (consistent with the stroke count); power matches 2.8 / (s/m)³.
-  - Resistance level changed while standing still (15 → 13 → 7 → 3 → 9); its meaning is unclear and the app does not use it.
+  - Resistance level changed while standing still (15 → 13 → 7 → 3 → 9). The owner confirmed it is the resistance (difficulty) setting; the app shows it as sent. Still to check on the real rower: that the number matches the rower's own setting.
   - Heart rate is 0 without a strap paired to the rower.
 
 ## CI

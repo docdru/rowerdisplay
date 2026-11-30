@@ -35,9 +35,11 @@ import io.github.docdru.rowerdisplay.settings.GoalPresets
 import io.github.docdru.rowerdisplay.settings.stepped
 import io.github.docdru.rowerdisplay.ui.components.DistanceBar
 import io.github.docdru.rowerdisplay.ui.components.StatusLine
-import io.github.docdru.rowerdisplay.ui.components.TimerDisc
+import io.github.docdru.rowerdisplay.ui.components.WallClockDisc
 import io.github.docdru.rowerdisplay.ui.components.goalLabel
+import io.github.docdru.rowerdisplay.ui.components.rememberWallClockMs
 import io.github.docdru.rowerdisplay.ui.theme.LocalRowerColors
+import java.time.ZoneId
 
 /**
  * Before a session: pick a time or distance goal, then Start. The rower connects in the
@@ -53,8 +55,12 @@ fun StartScreen(
     modifier: Modifier = Modifier,
     onStatusClick: () -> Unit = {},
     onSettings: () -> Unit = {},
+    /** Fixed time for screenshots; null follows the real clock. */
+    nowWallMs: Long? = null,
+    zone: ZoneId = ZoneId.systemDefault(),
 ) {
     val colors = LocalRowerColors.current
+    val now = nowWallMs ?: rememberWallClockMs()
     BoxWithConstraints(modifier = modifier.fillMaxSize().background(colors.background)) {
         val dims = Dimensions.forHeight(maxHeight)
         val numberSize = 56.sp * (dims.labelSize.value / 13f)
@@ -83,8 +89,12 @@ fun StartScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     when (goal) {
-                        is Goal.Time -> TimerDisc(
+                        is Goal.Time -> WallClockDisc(
+                            nowWallMs = now,
+                            startedAtWallMs = null,
+                            breaks = emptyList(),
                             remainingS = goal.seconds,
+                            zone = zone,
                             modifier = Modifier.aspectRatio(1f, true),
                         )
                         is Goal.Distance -> DistanceBar(

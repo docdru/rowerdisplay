@@ -45,6 +45,8 @@ fun StatusLine(
     height: Dp,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Extra information after the connection state, e.g. the resistance level. */
+    detail: String? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val colors = LocalRowerColors.current
@@ -73,6 +75,13 @@ fun StatusLine(
                 maxLines = 1,
                 style = TextStyle(color = colors.textMuted, fontSize = textSize),
             )
+            if (detail != null) {
+                BasicText(
+                    text = "  ·  $detail",
+                    maxLines = 1,
+                    style = TextStyle(color = colors.text, fontSize = textSize),
+                )
+            }
         }
         actions()
     }

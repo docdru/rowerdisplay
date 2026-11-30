@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.docdru.rowerdisplay.ble.ConnectionState
 import io.github.docdru.rowerdisplay.session.Goal
+import io.github.docdru.rowerdisplay.session.GraphMargin
 import io.github.docdru.rowerdisplay.session.Metric
 import io.github.docdru.rowerdisplay.session.SessionState
 import io.github.docdru.rowerdisplay.session.TargetBand
@@ -46,9 +47,10 @@ import io.github.docdru.rowerdisplay.ui.components.AutoSizeText
 import io.github.docdru.rowerdisplay.ui.components.DistanceBar
 import io.github.docdru.rowerdisplay.ui.components.SessionGraph
 import io.github.docdru.rowerdisplay.ui.components.StatusLine
-import io.github.docdru.rowerdisplay.ui.components.TimerDisc
+import io.github.docdru.rowerdisplay.ui.components.WallClockDisc
 import io.github.docdru.rowerdisplay.ui.theme.LocalRowerColors
 import io.github.docdru.rowerdisplay.ui.theme.RowerColors
+import java.time.ZoneId
 import kotlin.math.abs
 
 /** Everything the rowing screen shows. */
@@ -58,6 +60,9 @@ data class RowingUiState(
     val middle: Metric,
     val right: Metric,
     val targets: Map<Metric, TargetBand>,
+    val margins: Map<Metric, Double> = GraphMargin.defaults,
+    val zone: ZoneId = ZoneId.systemDefault(),
+    val is24Hour: Boolean = true,
 )
 
 /** Sizes that grow with the screen, so a tablet is not a stretched phone. */
@@ -110,6 +115,7 @@ fun RowingScreen(
                     textSize = dims.labelSize,
                     height = dims.labelHeight,
                     onClick = onStatusClick,
+                    detail = state.session.resistanceLevel?.let { "Resistance $it" },
                 ) {
                     TextButton(onClick = onEnd) {
                         Text("End", fontSize = dims.labelSize)
@@ -122,7 +128,7 @@ fun RowingScreen(
                     modifier = Modifier.fillMaxWidth().weight(1f),
                     horizontalArrangement = Arrangement.spacedBy(dims.gap),
                 ) {
-                    GoalElement(state.session, dims, Modifier.weight(0.8f).fillMaxHeight())
+                    GoalElement(state, dims, Modifier.weight(0.8f).fillMaxHeight())
                     ValueSlot(
                         metric = state.middle,
                         value = state.session.values[state.middle],
@@ -145,6 +151,7 @@ fun RowingScreen(
                 state = state.session,
                 metric = state.middle,
                 target = state.targets[state.middle],
+                margin = state.margins[state.middle],
                 labelSize = dims.labelSize,
                 padding = dims.padding,
                 modifier = Modifier.fillMaxWidth().weight(1f),
@@ -221,9 +228,22 @@ private fun ValueSlot(
     }
 }
 
+/**
+ * "14:33 → 14:55": when rowing started and when the time goal ends (or ended). The end
+ * moves later during breaks. Before the first stroke only the expected end is known.
+ */
+internal fun timeSpanText(session: SessionState, zone: ZoneId, is24Hour: Boolean): String {
+    val end = session.goalReachedAtWallMs
+        ?: (session.wallClockMs + session.remaining.coerceAtLeast(0) * 1000L)
+    val endText = formatTimeOfDay(end, zone, is24Hour)
+    val start = session.startedAtWallMs ?: return "ends $endText"
+    return "${formatTimeOfDay(start, zone, is24Hour)} → $endText"
+}
+
 @Composable
-private fun GoalElement(session: SessionState, dims: Dimensions, modifier: Modifier) {
+private fun GoalElement(state: RowingUiState, dims: Dimensions, modifier: Modifier) {
     val colors = LocalRowerColors.current
+    val session = state.session
     val remaining = session.remaining
     val passed = remaining < 0
     val sign = if (passed) "+" else ""
@@ -242,8 +262,12 @@ private fun GoalElement(session: SessionState, dims: Dimensions, modifier: Modif
             contentAlignment = Alignment.Center,
         ) {
             when (val goal = session.goal) {
-                is Goal.Time -> TimerDisc(
+                is Goal.Time -> WallClockDisc(
+                    nowWallMs = session.wallClockMs,
+                    startedAtWallMs = session.startedAtWallMs,
+                    breaks = session.breaks,
                     remainingS = remaining,
+                    zone = state.zone,
                     modifier = Modifier.aspectRatio(1f, matchHeightConstraintsFirst = true),
                 )
                 is Goal.Distance -> DistanceBar(
@@ -259,5 +283,18 @@ private fun GoalElement(session: SessionState, dims: Dimensions, modifier: Modif
             alignment = Alignment.Center,
             modifier = Modifier.fillMaxWidth().weight(0.32f),
         )
+        if (session.goal is Goal.Time) {
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                BasicText(
+                    text = timeSpanText(session, state.zone, state.is24Hour),
+                    maxLines = 1,
+                    style = TextStyle(
+                        color = colors.textMuted,
+                        fontSize = dims.labelSize,
+                        fontFeatureSettings = "tnum",
+                    ),
+                )
+            }
+        }
     }
 }
