@@ -29,13 +29,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.docdru.rowerdisplay.session.GraphMargin
 import io.github.docdru.rowerdisplay.session.Metric
 import io.github.docdru.rowerdisplay.session.TargetBand
 import io.github.docdru.rowerdisplay.settings.AppSettings
 import io.github.docdru.rowerdisplay.settings.adjusted
+import io.github.docdru.rowerdisplay.settings.steppedMargin
 import io.github.docdru.rowerdisplay.ui.theme.LocalRowerColors
 
-/** Target ranges for the graph and the demo mode. Changes are saved immediately. */
+/**
+ * Target ranges and graph range for the graph, and the demo mode. Changes are saved
+ * immediately.
+ */
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
@@ -72,6 +77,27 @@ fun SettingsScreen(
                 TargetRow(metric, band, textSize) { lowEdge, up ->
                     onChange { s ->
                         s.copy(targets = s.targets + (metric to band.adjusted(metric, lowEdge, up)))
+                    }
+                }
+            }
+
+            HorizontalDivider(color = colors.outline)
+
+            Text("Graph range", fontSize = textSize, fontWeight = FontWeight.SemiBold)
+            Text(
+                "How far the graph reaches above and below the target range. " +
+                    "Values beyond it are marked at the edge.",
+                fontSize = dims.labelSize,
+                color = colors.textMuted,
+            )
+            Metric.momentary.forEach { metric ->
+                val margin = settings.graphMargins[metric] ?: GraphMargin.defaults.getValue(metric)
+                MarginRow(metric, margin, textSize) { up ->
+                    onChange { s ->
+                        s.copy(
+                            graphMargins = s.graphMargins +
+                                (metric to metric.steppedMargin(margin, up)),
+                        )
                     }
                 }
             }
@@ -121,6 +147,28 @@ private fun TargetRow(
             textSize = textSize,
             onDown = { onStep(false, false) },
             onUp = { onStep(false, true) },
+        )
+    }
+}
+
+@Composable
+private fun MarginRow(
+    metric: Metric,
+    margin: Double,
+    textSize: TextUnit,
+    onStep: (up: Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(metric.title, fontSize = textSize, modifier = Modifier.weight(1f))
+        Stepper(
+            value = "± ${metric.format(margin)}",
+            textSize = textSize,
+            onDown = { onStep(false) },
+            onUp = { onStep(true) },
         )
     }
 }

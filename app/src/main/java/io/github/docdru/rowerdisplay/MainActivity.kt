@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.text.format.DateFormat
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -30,6 +31,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -42,6 +44,8 @@ import io.github.docdru.rowerdisplay.ui.RowingScreen
 import io.github.docdru.rowerdisplay.ui.RowingUiState
 import io.github.docdru.rowerdisplay.ui.SettingsScreen
 import io.github.docdru.rowerdisplay.ui.StartScreen
+import io.github.docdru.rowerdisplay.ui.SummaryScreen
+import io.github.docdru.rowerdisplay.ui.SummaryUiState
 import io.github.docdru.rowerdisplay.ui.theme.RowerDisplayTheme
 
 class MainActivity : ComponentActivity() {
@@ -81,6 +85,7 @@ class MainActivity : ComponentActivity() {
                     }
 
                     val session = state.session
+                    val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
                     when {
                         state.screen == Screen.Settings -> {
                             BackHandler(onBack = viewModel::closeSettings)
@@ -101,6 +106,8 @@ class MainActivity : ComponentActivity() {
                                     middle = state.settings.middle,
                                     right = state.settings.right,
                                     targets = state.settings.targets,
+                                    margins = state.settings.graphMargins,
+                                    is24Hour = is24Hour,
                                 ),
                                 onStatusClick = onStatusClick,
                                 onPickMiddle = { metric ->
@@ -121,6 +128,21 @@ class MainActivity : ComponentActivity() {
                                     onDismiss = { confirmEnd = false },
                                 )
                             }
+                        }
+                        state.screen == Screen.Summary && session != null -> {
+                            // Back returns to the session rather than losing it.
+                            BackHandler(onBack = viewModel::continueSession)
+                            SummaryScreen(
+                                state = SummaryUiState(
+                                    session = session,
+                                    targets = state.settings.targets,
+                                    margins = state.settings.graphMargins,
+                                    graphMetric = state.settings.middle,
+                                    is24Hour = is24Hour,
+                                ),
+                                onContinue = viewModel::continueSession,
+                                onDone = viewModel::finishSession,
+                            )
                         }
                         else -> StartScreen(
                             goal = state.settings.goal,
@@ -184,7 +206,7 @@ private fun EndSessionDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("End this session?") },
-        text = { Text("You go back to the start screen. The session is not saved yet.") },
+        text = { Text("You see a summary next. The session is not saved yet.") },
         confirmButton = { TextButton(onClick = onConfirm) { Text("End session") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Keep rowing") } },
     )

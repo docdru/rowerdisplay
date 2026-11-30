@@ -1,6 +1,7 @@
 package io.github.docdru.rowerdisplay.settings
 
 import io.github.docdru.rowerdisplay.session.Goal
+import io.github.docdru.rowerdisplay.session.GraphMargin
 import io.github.docdru.rowerdisplay.session.Metric
 import io.github.docdru.rowerdisplay.session.TargetBand
 import org.junit.Assert.assertEquals
@@ -62,6 +63,20 @@ class AppSettingsTest {
         assertEquals(Goal.Distance(100_000), farTooLong)
         assertEquals(Goal.Distance(100), AppSettings(goal = Goal.Distance(0)).sanitized().goal)
         assertEquals(Goal.Time(60), AppSettings(goal = Goal.Time(5)).sanitized().goal)
+    }
+
+    @Test
+    fun graphMarginStepsStayWithinLimits() {
+        assertEquals(11.0, Metric.Pace.steppedMargin(10.0, up = true), 0.0)
+        assertEquals(25.0, Metric.Power.steppedMargin(30.0, up = false), 0.0)
+        assertEquals(1.0, Metric.StrokeRate.steppedMargin(1.0, up = false), 0.0)
+        assertEquals(60.0, Metric.Pace.steppedMargin(60.0, up = true), 0.0)
+    }
+
+    @Test
+    fun sanitizedRepairsBadMargins() {
+        val bad = AppSettings(graphMargins = mapOf(Metric.Pace to -3.0)).sanitized()
+        assertEquals(GraphMargin.defaults, bad.graphMargins)
     }
 
     @Test

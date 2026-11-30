@@ -21,7 +21,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-enum class Screen { Start, Rowing, Settings }
+enum class Screen { Start, Rowing, Summary, Settings }
 
 data class AppState(
     val screen: Screen = Screen.Start,
@@ -66,7 +66,20 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         updateSession()
     }
 
+    /** End confirmed: show the summary. The session stays, so it can be continued. */
     fun endSession() {
+        updateSession()
+        _state.update { it.copy(screen = Screen.Summary) }
+    }
+
+    /** Back from the summary to the running session. */
+    fun continueSession() {
+        _state.update { it.copy(screen = Screen.Rowing) }
+        updateSession()
+    }
+
+    /** Done on the summary: the session is over (not saved yet, see M7). */
+    fun finishSession() {
         tracker = null
         _state.update { it.copy(screen = Screen.Start, session = null) }
     }
@@ -106,7 +119,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun updateSession() {
         val tracker = tracker ?: return
-        val session = tracker.update(source.data.value, SystemClock.elapsedRealtime())
+        // The summary is a still picture of the session until Continue or Done.
+        if (_state.value.screen == Screen.Summary) return
+        val session = tracker.update(
+            source.data.value,
+            SystemClock.elapsedRealtime(),
+            System.currentTimeMillis(),
+        )
         if (session.justReachedGoal) alert.play()
         _state.update { it.copy(session = session) }
     }

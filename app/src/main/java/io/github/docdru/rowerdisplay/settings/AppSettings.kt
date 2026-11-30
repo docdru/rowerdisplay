@@ -1,6 +1,7 @@
 package io.github.docdru.rowerdisplay.settings
 
 import io.github.docdru.rowerdisplay.session.Goal
+import io.github.docdru.rowerdisplay.session.GraphMargin
 import io.github.docdru.rowerdisplay.session.Metric
 import io.github.docdru.rowerdisplay.session.MetricKind
 import io.github.docdru.rowerdisplay.session.TargetBand
@@ -11,6 +12,8 @@ data class AppSettings(
     val middle: Metric = Metric.Pace,
     val right: Metric = Metric.Distance,
     val targets: Map<Metric, TargetBand> = TargetBand.defaults,
+    /** How far the graph reaches beyond the target band, per momentary metric. */
+    val graphMargins: Map<Metric, Double> = GraphMargin.defaults,
     val demoMode: Boolean = false,
 )
 
@@ -64,6 +67,21 @@ fun TargetBand.adjusted(metric: Metric, lowEdge: Boolean, up: Boolean): TargetBa
     }
 }
 
+/** Step and allowed range for a metric's graph margin. */
+val Metric.marginLimits: TargetLimits
+    get() = when (this) {
+        Metric.Pace -> TargetLimits(step = 1.0, min = 2.0, max = 60.0)
+        Metric.Power -> TargetLimits(step = 5.0, min = 5.0, max = 300.0)
+        Metric.StrokeRate -> TargetLimits(step = 1.0, min = 1.0, max = 20.0)
+        else -> TargetLimits(step = 1.0, min = 1.0, max = 1e6)
+    }
+
+/** The margin one step larger or smaller, within the metric's limits. */
+fun Metric.steppedMargin(margin: Double, up: Boolean): Double {
+    val limits = marginLimits
+    return (margin + if (up) limits.step else -limits.step).coerceIn(limits.min, limits.max)
+}
+
 /** Keeps a loaded value usable: slot metrics of the right kind, goals within limits. */
 internal fun AppSettings.sanitized(): AppSettings {
     val defaults = AppSettings()
@@ -84,6 +102,11 @@ internal fun AppSettings.sanitized(): AppSettings {
             targets[metric]
                 ?.takeIf { it.low >= limits.min && it.high <= limits.max && it.low < it.high }
                 ?: TargetBand.defaults.getValue(metric)
+        },
+        graphMargins = Metric.momentary.associateWith { metric ->
+            val limits = metric.marginLimits
+            graphMargins[metric]?.takeIf { it >= limits.min && it <= limits.max }
+                ?: GraphMargin.defaults.getValue(metric)
         },
     )
 }

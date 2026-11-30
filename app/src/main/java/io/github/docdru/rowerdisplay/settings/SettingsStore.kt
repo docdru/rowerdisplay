@@ -2,6 +2,7 @@ package io.github.docdru.rowerdisplay.settings
 
 import android.content.Context
 import io.github.docdru.rowerdisplay.session.Goal
+import io.github.docdru.rowerdisplay.session.GraphMargin
 import io.github.docdru.rowerdisplay.session.Metric
 import io.github.docdru.rowerdisplay.session.TargetBand
 
@@ -26,11 +27,16 @@ class SettingsStore(context: Context) {
                 TargetBand(low.toDouble(), high.toDouble())
             }
         }
+        val margins = Metric.momentary.associateWith { metric ->
+            val margin = prefs.getFloat(marginKey(metric), Float.NaN)
+            if (margin.isNaN()) GraphMargin.defaults.getValue(metric) else margin.toDouble()
+        }
         return AppSettings(
             goal = goal,
             middle = metricNamed(prefs.getString(KEY_MIDDLE, null)) ?: defaults.middle,
             right = metricNamed(prefs.getString(KEY_RIGHT, null)) ?: defaults.right,
             targets = targets,
+            graphMargins = margins,
             demoMode = prefs.getBoolean(KEY_DEMO, false),
         ).sanitized()
     }
@@ -53,6 +59,9 @@ class SettingsStore(context: Context) {
             editor.putFloat(targetKey(metric, "low"), band.low.toFloat())
             editor.putFloat(targetKey(metric, "high"), band.high.toFloat())
         }
+        settings.graphMargins.forEach { (metric, margin) ->
+            editor.putFloat(marginKey(metric), margin.toFloat())
+        }
         editor.putBoolean(KEY_DEMO, settings.demoMode)
         editor.apply()
     }
@@ -60,6 +69,8 @@ class SettingsStore(context: Context) {
     private fun metricNamed(name: String?): Metric? = Metric.entries.firstOrNull { it.name == name }
 
     private fun targetKey(metric: Metric, edge: String) = "target_${metric.name}_$edge"
+
+    private fun marginKey(metric: Metric) = "graph_margin_${metric.name}"
 
     private companion object {
         const val FILE = "settings"

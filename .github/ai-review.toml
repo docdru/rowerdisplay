@@ -39,7 +39,8 @@ Known tricky areas:
   time as h:mm:ss; rounding must not show 1:60 or jump backwards.
 - Session logic: goal reached exactly once (one sound, one vibration), keeps
   counting afterwards (goalPassed state); pause/resume; time goal is a
-  60-minute disc.
+  60-minute disc aligned with the real clock (breaks from 10 s on push the
+  end later); End shows a static summary before the start screen.
 - BLE and lifecycle: API 31+ BLUETOOTH_SCAN/BLUETOOTH_CONNECT (scan with
   neverForLocation), API 26-30 needs location permission for scans; denied or
   revoked permissions and Bluetooth off are handled; GATT callbacks arrive on
