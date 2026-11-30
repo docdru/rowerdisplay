@@ -12,9 +12,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.rememberTextMeasurer
 import io.github.docdru.rowerdisplay.session.Break
 import io.github.docdru.rowerdisplay.ui.theme.LocalRowerColors
 import java.time.Instant
@@ -107,7 +104,7 @@ fun rememberWallClockMs(): Long {
  * Time goal: a minute dial aligned with the real clock. Rowed time is faint, breaks stay
  * empty, and the time still to row is a solid wedge from now to the expected end, so the
  * end moves later during a break. Past the goal the time over is drawn in the
- * goal-passed colour. No hand and no start tick: the wedges alone are clearer.
+ * goal-passed colour. No hand, no start tick, no labels: the wedges alone are clearer.
  */
 @Composable
 fun WallClockDisc(
@@ -119,7 +116,6 @@ fun WallClockDisc(
     zone: ZoneId = ZoneId.systemDefault(),
 ) {
     val colors = LocalRowerColors.current
-    val measurer = rememberTextMeasurer()
     val arcs = remember(nowWallMs, startedAtWallMs, breaks, remainingS) {
         discArcs(nowWallMs, startedAtWallMs, breaks, remainingS)
     }
@@ -156,18 +152,6 @@ fun WallClockDisc(
                 start = center + dir * (radius * 0.93f),
                 end = center + dir * radius,
                 strokeWidth = radius * 0.035f,
-            )
-        }
-
-        val labelStyle = TextStyle(color = colors.textMuted, fontSize = (radius * 0.14f).toSp())
-        listOf("00", "15", "30", "45").forEachIndexed { i, text ->
-            val angle = i * PI / 2
-            val dir = Offset(sin(angle).toFloat(), -cos(angle).toFloat())
-            val layout = measurer.measure(text, labelStyle)
-            val at = center + dir * (discRadius * 0.78f)
-            drawText(
-                layout,
-                topLeft = at - Offset(layout.size.width / 2f, layout.size.height / 2f),
             )
         }
 
