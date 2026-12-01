@@ -2,7 +2,7 @@
 
 A very simple Android app that shows live data from an FTMS rowing machine, built for the Domyos Woodrower. One landscape screen for phone and tablet:
 
-- **Left:** the goal. For a time goal a 60-minute disc that follows the real clock: rowed time faint, breaks empty, the time still to row from the hand to the expected end. For a distance goal a bar. After the goal it keeps counting in a second colour.
+- **Left:** the goal. For a time goal a 60-minute disc that follows the real clock: rowed time faint, breaks empty, the time still to row from now to the expected end. For a distance goal a bar. After the goal it keeps counting in a second colour.
 - **Middle:** one momentary value, such as pace per 500 m, power or stroke rate.
 - **Right:** one accumulated value, such as distance, elapsed time or calories.
 - **Bottom band:** the middle value over the session, with its target band shaded.
